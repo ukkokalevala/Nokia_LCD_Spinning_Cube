@@ -1,0 +1,97 @@
+#include <Adafruit_GFX.h>
+#include <Adafruit_PCD8544.h>
+
+// -------- LCD PINS (Your Mapping) --------
+#define PIN_SCLK D1   // CLK
+#define PIN_DIN  D2   // DIN (MOSI)
+#define PIN_DC   D5   // D/C
+#define PIN_CS   D6   // CE (Chip Select)
+#define PIN_RST  D7   // Reset
+
+Adafruit_PCD8544 display = Adafruit_PCD8544(
+  PIN_SCLK, PIN_DIN, PIN_DC, PIN_CS, PIN_RST
+);
+
+// -------- 3D Cube Variables --------
+float angleX = 0, angleY = 0;
+
+// Cube vertices
+float cubeVerts[8][3] = {
+  {-15, -15, -15},
+  { 15, -15, -15},
+  { 15,  15, -15},
+  {-15,  15, -15},
+  {-15, -15,  15},
+  { 15, -15,  15},
+  { 15,  15,  15},
+  {-15,  15,  15}
+};
+
+// Cube edges
+int edges[12][2] = {
+  {0,1},{1,2},{2,3},{3,0},
+  {4,5},{5,6},{6,7},{7,4},
+  {0,4},{1,5},{2,6},{3,7}
+};
+
+// Perspective projection
+void project(float x, float y, float z, int &sx, int &sy) {
+  float dist = 100;
+  float factor = dist / (dist + z);
+  sx = 42 + x * factor;   // Center X
+  sy = 24 + y * factor;   // Center Y
+}
+
+void setup() {
+  display.begin();
+  display.setContrast(60);
+  display.clearDisplay();
+  //display.setBias();
+  //display.setRotation(3);
+}
+
+void loop() {
+  display.clearDisplay();
+
+  float sinX = sin(angleX), cosX = cos(angleX);
+  float sinY = sin(angleY), cosY = cos(angleY);
+
+  int proj[8][2];
+
+  for (int i = 0; i < 8; i++) {
+    float x = cubeVerts[i][0];
+    float y = cubeVerts[i][1];
+    float z = cubeVerts[i][2];
+
+    // Rotate X
+    float dy = y * cosX - z * sinX;
+    float dz = y * sinX + z * cosX;
+    y = dy; z = dz;
+
+    // Rotate Y
+    float dx = x * cosY + z * sinY;
+    dz = -x * sinY + z * cosY;
+    x = dx; z = dz;
+
+    project(x, y, z, proj[i][0], proj[i][1]);
+  }
+
+  // Draw cube edges
+  for (int i = 0; i < 12; i++) {
+    int a = edges[i][0];
+    int b = edges[i][1];
+    display.drawLine(
+      proj[a][0], proj[a][1],
+      proj[b][0], proj[b][1],
+      BLACK
+    );
+  }
+
+  display.display();
+
+  // Rotation speed
+  angleX += 0.05;
+  angleY += 0.04;
+
+  delay(20);
+}
